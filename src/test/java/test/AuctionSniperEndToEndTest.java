@@ -21,6 +21,9 @@ public class AuctionSniperEndToEndTest {
     public void stopAuction() {
         auction.stop();
     }
-    @After public void stopApplication() {     application.stop();
+
+    @After
+    public void stopApplication() {
+        application.stop();
     }
 }

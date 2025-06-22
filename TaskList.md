@@ -47,6 +47,13 @@ simple version of incremental development steps (TODO list)
 
 ## Task1： Walking Skeleton
 
+> Algorithm
+>
+> 1. Select the shortest path from the task list(Single item: join, lose without bidding) as the entry for building Walking Skeleton
+> 2. Program by wishful thinking: write the test as if all the code it needs exist
+> 3. Pass the first test
+>    1. Enter into  Red-green-blue circle
+
 requirement：must cover all the components of our Auction Sniper system
 
 1. the user interface
@@ -109,6 +116,51 @@ public class AuctionSniperEndToEndTest {
 }
 
 ```
+
+
+
+Some Initial Choices：
+
+We need to find or write four components: 
+
+1. an XMPP message broker
+2. a stub auction that can communicate over XMPP
+3. a GUI testing framework
+4. a test harness that can cope with our multithreaded, asynchronous architecture.
+
+
+
+We also have to get the project under version control with an automated build/deploy/test process.
+
+
+
+Decision：
+
+1. First the package selection, we will need an XMPP message broker to let the application talk to our stub auction house. After some investigation, we decide on an open source implementation called **Openfire** and its associated client library Smack.  
+2. We also need a high-level test framework that can work with Swing and Smack, both of which are multithreaded and event-driven. Luckily for us, there are several frameworks for testing Swing applications and the way that they deal with Swing’s multithreaded, event-driven architecture also works well with XMPP messaging. We pick WindowLicker which is open source and supports the asynchronous approach that we need in our tests.
+
+![image-20250622105904310](./img/image-20250622105904310.png)
+
+### How to pass the test ?
+
+Setup (Building the Test Rig) & Task List:
+
+1. Starts up the Openfire server (see another post: goos-guide/goos.md) (no code)
+2. Setup Application Runner
+3. Setup Fake Auction
+4. Setup The Message Broker (no code)
+
+
+
+How to setup Application Runner?
+
+> 
+
+
+
+
+
+
 
 
 
