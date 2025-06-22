@@ -723,6 +723,8 @@ public class Main {
 
 
 
+Fix
+
 ```
 package auctionsniper;
 
@@ -764,7 +766,7 @@ public class MainWindow extends JFrame {
 >      **but: was null**
 > 	at org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)
 > 	at test.SingleMessageListener.receivesAMessage(SingleMessageListener.java:23)
-> 	at test.FakeAuctionServer.hasReceivedJoinRequestFromSniper(FakeAuctionServer.java:51)
+> 	**at test.FakeAuctionServer.hasReceivedJoinRequestFromSniper(FakeAuctionServer.java:51)**
 > 	at test.AuctionSniperEndToEndTest.sniperJoinsAuctionUntilAuctionCloses(AuctionSniperEndToEndTest.java:14)
 
 
@@ -870,8 +872,119 @@ public class Main {
 > 	at com.objogate.wl.swing.driver.ComponentDriver.has(ComponentDriver.java:142)
 > 	at com.objogate.wl.swing.driver.JLabelDriver.hasText(JLabelDriver.java:30)
 > 	at test.AuctionSniperDriver.showsSniperStatus(AuctionSniperDriver.java:33)
-> 	at test.ApplicationRunner.showsSniperHasLostAuction(ApplicationRunner.java:33)
+> 	**at test.ApplicationRunner.showsSniperHasLostAuction(ApplicationRunner.java:33)**
 > 	at test.AuctionSniperEndToEndTest.sniperJoinsAuctionUntilAuctionCloses(AuctionSniperEndToEndTest.java:16)
+
+
+
+Analyze why failed :
+
+> ```
+> auction.startSellingItem();                 // Step 1
+> application.startBiddingIn(auction);        // Step 2
+> auction.hasReceivedJoinRequestFromSniper(); // Step 3
+> auction.announceClosed();                   // Step 4
+> application.showsSniperHasLostAuction();    // Step 5
+> ```
+
+Step4 had sent the msg, but UI dont show it :We need to attach the user interface to the chat so it can receive the response from the auction.
+
+
+
+通过监听器机制将拍卖服务器的消息实时反映到界面上。
+
+通过 `SwingUtilities.invokeLater()` 在 UI 线程上更新状态标签
+
+Smack 库的网络线程不能直接操作 UI（Swing 不是线程安全的），必须通过 SwingUtilities.invokeLater() 将更新操作交给 UI 线程执行。
+
+
+
+
+
+
+
+Fix
+
+```
+package auctionsniper;
+
+import org.jivesoftware.smack.Chat;
+import org.jivesoftware.smack.MessageListener;
+import org.jivesoftware.smack.XMPPConnection;
+import org.jivesoftware.smack.XMPPException;
+import org.jivesoftware.smack.packet.Message;
+
+import javax.swing.*;
+
+public class Main {
+    private MainWindow ui;
+
+    private static final int ARG_HOSTNAME = 0;
+    private static final int ARG_USERNAME = 1;
+    private static final int ARG_PASSWORD = 2;
+    private static final int ARG_ITEM_ID = 3;
+
+    public static final String AUCTION_RESOURCE = "Auction";
+    public static final String ITEM_ID_AS_LOGIN = "auction-%s";
+    public static final String AUCTION_ID_FORMAT =
+            ITEM_ID_AS_LOGIN + "@%s/" + AUCTION_RESOURCE;
+
+    //  Make sure that the chat is not garbage-collected by the Java runtime.
+    @SuppressWarnings("unused")
+    private Chat notToBeGCd;
+
+
+    public Main() throws Exception {
+        startUserInterface();
+    }
+
+    private void startUserInterface() throws Exception {
+        SwingUtilities.invokeAndWait(new Runnable() {
+            public void run() {
+                ui = new MainWindow();
+            }
+        });
+    }
+
+    public static void main(String... args) throws Exception {
+        Main main = new Main();
+        main.joinAuction(connectTo(args[ARG_HOSTNAME], args[ARG_USERNAME], args[ARG_PASSWORD]), args[ARG_ITEM_ID]);
+    }
+
+    private static String auctionId(String itemId, XMPPConnection connection) {
+        return String.format(AUCTION_ID_FORMAT, itemId,
+                connection.getServiceName());
+    }
+
+    private static XMPPConnection connectTo(String hostname, String username, String password) throws XMPPException {
+        XMPPConnection connection = new XMPPConnection(hostname);
+        connection.connect();
+        connection.login(username, password, AUCTION_RESOURCE);
+        return connection;
+    }
+
+    private void joinAuction(XMPPConnection connection, String itemId) throws XMPPException {
+        // Creates a MessageListener that sets the status label,
+        final Chat chat = connection.getChatManager().createChat(
+                auctionId(itemId, connection),
+                // To update the interface in real-time with the auction server's messages using a listener mechanism.
+                new MessageListener() {
+                    public void processMessage(Chat aChat, Message message) {
+                        // Use an invokeLater() call to avoid blocking the Smack library.
+                        SwingUtilities.invokeLater(new Runnable() {
+                            public void run() {
+                                ui.showStatus("Lost");
+                            }
+                        });
+                    }
+                });
+        this.notToBeGCd = chat;
+        chat.sendMessage(new Message());
+    }
+}
+```
+
+
 
 
 
