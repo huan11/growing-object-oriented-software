@@ -646,3 +646,19 @@ public void announceClosed() throws XMPPException {
 }
 ```
 
+
+
+
+
+
+
+### Test Failing 
+
+> Tried to look for...
+>     exactly 1 JLabel (with name "sniper status")
+>     in exactly 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     in all top level windows
+> and check that its label text is "Joining"
+> but...
+>     all top level windows
+>     **contained 0 JFrame (with name "Auction Sniper Main" and showing on screen)**

@@ -16,7 +16,7 @@ public class AuctionSniperDriver extends JFrameDriver {
         super(
                 new GesturePerformer(),
                 JFrameDriver.topLevelFrame(
-                        named(""),
+                        named("Auction Sniper Main"),
                         showingOnScreen()
                 ),
                 new AWTEventQueueProber(timeoutMillis, 100)
