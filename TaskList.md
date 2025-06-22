@@ -143,6 +143,11 @@ Decision：
 
 ### How to pass the test ?
 
+> Algorithm
+>
+> 1. make the code pass the compile quickly
+> 2. Setup each main components
+
 Setup (Building the Test Rig) & Task List:
 
 1. Starts up the Openfire server (see another post: goos-guide/goos.md) (no code)
@@ -154,7 +159,472 @@ Setup (Building the Test Rig) & Task List:
 
 How to setup Application Runner?
 
+> ```
+> application.startBiddingIn(auction);        // Step 2
+> application.showsSniperHasLostAuction();    // Step 5
+> ```
+
+
+
+How to setup  Fake Auction
+
+> ```
+> auction.startSellingItem();                 // Step 1
+> auction.hasReceivedJoinRequestFromSniper(); // Step 3
+> auction.announceClosed();                   // Step 4
+> ```
+
+### Make the test pass compile asap 
+
+```
+package test;
+
+public class ApplicationRunner {
+    public void startBiddingIn(final FakeAuctionServer auction) {
+    }
+
+    public void showsSniperHasLostAuction() {
+    }
+
+    public void stop() {
+    }
+}
+
+```
+
+
+
+```
+package test;
+
+import org.jivesoftware.smack.XMPPConnection;
+import org.jivesoftware.smack.XMPPException;
+
+public class FakeAuctionServer {
+    private final String itemId;
+    private final XMPPConnection connection;
+
+    public FakeAuctionServer(String itemId) {
+        this.itemId = itemId;
+        this.connection = new XMPPConnection("localhost");
+    }
+
+    public void startSellingItem() throws XMPPException {
+    }
+
+    public void hasReceivedJoinRequestFromSniper() throws InterruptedException {
+    }
+
+    public void announceClosed() throws XMPPException {
+    }
+
+    public void stop() {
+    }
+}
+
+```
+
+
+
+```
+package auctionsniper;
+
+public class Main {
+    public static void main(String... args) {}
+}
+```
+
+
+
+### Fill  Application Runner code
+
+Decision1 :
+
+>We don’t have to do much here, because we can rely on WindowLicker to do the hard work: find and control Swing GUI components, synchronize with Swing’s threads and event queue, and wrap that all up behind a simple API.
+>
+>Application runner rely on **`AuctionSniperDriver`**
+
+AuctionSniperDriver
+
+```
+package test;
+
+import com.objogate.wl.swing.AWTEventQueueProber;
+import com.objogate.wl.swing.driver.JFrameDriver;
+import com.objogate.wl.swing.driver.JLabelDriver;
+import com.objogate.wl.swing.gesture.GesturePerformer;
+
+import static org.hamcrest.CoreMatchers.equalTo;
+
+public class AuctionSniperDriver extends JFrameDriver {
+
+    /**
+     * @param timeoutMillis timeout period for finding frames and components
+     */
+    public AuctionSniperDriver(int timeoutMillis) {
+        super(
+                new GesturePerformer(),
+                JFrameDriver.topLevelFrame(
+                        named(""),
+                        showingOnScreen()
+                ),
+                new AWTEventQueueProber(timeoutMillis, 100)
+        );
+    }
+
+    /**
+     * This assertion says that somewhere in the user interface there’s a label that describes the Sniper’s state.
+     * @param statusText a label that describes the Sniper’s state
+     */
+    public void showsSniperStatus(String statusText) {
+        new JLabelDriver(
+                this, named("sniper status")
+        ).hasText(equalTo(statusText));
+    }
+}
+
+```
+
+
+
+Decision2
+
+> We call the application through its main() function to make sure we’ve as-sembled the pieces correctly. 
+
+
+
+ApplicationRunner
+
+```
+package test;
+
+import auctionsniper.Main;
+
+public class ApplicationRunner {
+    private AuctionSniperDriver driver;
+
+    public void startBiddingIn(final FakeAuctionServer auction) {
+
+        Thread thread = new Thread("Test Application") {
+            @Override
+            public void run() {
+                try {
+                    Main.main();
+                } catch (Exception e) {
+                    e.printStackTrace();
+
+                }
+            }
+        };
+    }
+
+    public void showsSniperHasLostAuction() {
+    }
+
+    public void stop() {
+    }
+}
+
+```
+
+
+
+
+
+Decion3
+
+>To keep things simple at this stage, we’ll assume that we’re only bidding for one item and pass the identifier to main().
+>
+>If main() throws an exception, we just print it out. Whatever test we’re running will fail and we can look for the stack trace in the output. Later, we’ll handle exceptions properly.
+
+```
+public class ApplicationRunner {
+    private AuctionSniperDriver driver;
+
+    public static final String XMPP_HOSTNAME = "localhost";
+    public static final String SNIPER_ID = "sniper";
+    public static final String SNIPER_PASSWORD = "sniper";
+    
+    public void startBiddingIn(final FakeAuctionServer auction) {
+        Thread thread = new Thread("Test Application") {
+            @Override
+            public void run() {
+                try {
+                    Main.main(XMPP_HOSTNAME, SNIPER_ID, SNIPER_PASSWORD, auction.getItemId());
+                } catch (Exception e) {
+                    e.printStackTrace();
+
+                }
+            }
+        };
+        thread.setDaemon(true);
+        thread.start();
+
+        
+    }
+
+    public void showsSniperHasLostAuction() {
+    }
+
+    public void stop() {
+    }
+}
+```
+
+
+
+Decision 4
+
+> We turn down the timeout period for finding frames and components. The default values are longer than we need for a simple application like this one and will slow down the tests when they fail. We use one second, which is enough to smooth over minor runtime delays.
+
+```
+driver = new AuctionSniperDriver(1000);
+```
+
+
+
+Decision 5
+
+> We wait for the status to change to Joining so we know that the application has attempted to connect. This assertion says that somewhere in the user interface there’s a label that describes the Sniper’s state.
+
+```
+driver.showsSniperStatus("Joining");
+```
+
+
+
+Decision 6
+
+> When the Sniper loses the auction, we expect it to show a Lost status. If this doesn’t happen, the driver will throw an exception.
+
+```
+public void showsSniperHasLostAuction() {
+    driver.showsSniperStatus("Lost");
+}
+```
+
+
+
+Decision 7
+
+> After the test, we tell the driver to dispose of the window to make sure it won’t be picked up in another test before being garbage-collected.
+
+```
+public void stop() {
+    if (driver != null) {
+        driver.dispose();
+    }
+}
+```
+
+
+
+notice : there is no code for ` auction.getItemId()` now, will implement later
+
+### Fill Auction Server code (startSellingItem methods)
+
+稍微复杂一点，需要耐心
+
+#### Stage 1  
+
+Task: 
+
+1. Connect to the XMPP broker
+2. Register a ChatManagerListener
+
+
+
+![image-20250622154303190](./img/image-20250622154303190.png)
+
+
+
+```
+package test;
+
+import org.jivesoftware.smack.Chat;
+import org.jivesoftware.smack.ChatManagerListener;
+import org.jivesoftware.smack.XMPPConnection;
+import org.jivesoftware.smack.XMPPException;
+
+public class FakeAuctionServer {
+    private final String itemId;
+    private final XMPPConnection connection;
+
+    // using the item identifier to construct the login name
+    public static final String ITEM_ID_AS_LOGIN = "auction-%s";
+    public static final String AUCTION_PASSWORD = "auction";
+    public static final String AUCTION_RESOURCE = "Auction";
+
+    // The fake auction holds on to the chat so it can exchange messages with the Sniper.
+    private Chat currentChat;
+
+    public FakeAuctionServer(String itemId) {
+        this.itemId = itemId;
+        this.connection = new XMPPConnection("localhost");
+    }
+
+    public void startSellingItem() throws XMPPException {
+        // Connect to the XMPP broker
+        connection.connect();
+        connection.login(
+                String.format(ITEM_ID_AS_LOGIN, itemId), // username
+                AUCTION_PASSWORD,                        // password
+                AUCTION_RESOURCE                         // resource
+        );
+
+        // Register a ChatManagerListener
+        // Smack will call this listener with a Chat object that represents the session when a Sniper connects in
+        connection.getChatManager().addChatListener(
+                new ChatManagerListener() {
+                    public void chatCreated(Chat chat, boolean createdLocally) {
+                        currentChat = chat;
+                    }
+                }
+        );
+    }
+
+    public void hasReceivedJoinRequestFromSniper() throws InterruptedException {
+    }
+
+    public void announceClosed() throws XMPPException {
+    }
+
+    public void stop() {
+    }
+
+    public String getItemId() {
+        return itemId;
+    }
+}
+
+```
+
+#### Stage 2
+
+Add a MessageListener to the chat to accept messages from the Sniper.
+
+> There are two levels of events: 
+>
+> 1. events about a chat, such as people joining
+> 2. events within a chat, such as messages being received. 
+>
+> We need to listen for both.
+
+![image-20250622154322048](./img/image-20250622154322048.png)
+
+
+
+Decision :
+
+> we need to coordinate between the thread that runs the test and the Smack thread that feeds messages to the listener—the test has to wait for messages to arrive and time out if they don’t—so we’ll use a single-element BlockingQueue from the java.util.concurrent package.
+>
 > 
+> Just as we only have one chat in the test, we expect to process only one message at a time. To make our intentions clearer, we wrap the queue in a helper class SingleMessageListener. Here’s the rest of FakeAuctionServer:
+>
+> > .SingleMessageListener
+> >
+> > ```
+> > public class SingleMessageListener implements MessageListener {
+> >     private final ArrayBlockingQueue<Message> messages = new ArrayBlockingQueue<>(1);
+> > }
+> > ```
+>
+> ![image-20250622155136361](./img/image-20250622155136361.png)
+
+
+
+
+
+```
+package test;
+
+import org.jivesoftware.smack.Chat;
+import org.jivesoftware.smack.ChatManagerListener;
+import org.jivesoftware.smack.XMPPConnection;
+import org.jivesoftware.smack.XMPPException;
+
+public class FakeAuctionServer {
+    private final String itemId;
+    private final XMPPConnection connection;
+
+    // using the item identifier to construct the login name
+    public static final String ITEM_ID_AS_LOGIN = "auction-%s";
+    public static final String AUCTION_PASSWORD = "auction";
+    public static final String AUCTION_RESOURCE = "Auction";
+
+    // The fake auction holds on to the chat so it can exchange messages with the Sniper.
+    private Chat currentChat;
+
+    // To make our intentions clearer, we wrap the queue in a helper class SingleMessageListener
+    private final SingleMessageListener messageListener = new SingleMessageListener();
+
+    public FakeAuctionServer(String itemId) {
+        this.itemId = itemId;
+        this.connection = new XMPPConnection("localhost");
+    }
+
+    public void startSellingItem() throws XMPPException {
+        // Connect to the XMPP broker
+        connection.connect();
+        connection.login(
+                String.format(ITEM_ID_AS_LOGIN, itemId), // username
+                AUCTION_PASSWORD,                        // password
+                AUCTION_RESOURCE                         // resource
+        );
+
+        // Register a ChatManagerListener
+        // Smack will call this listener with a Chat object that represents the session when a Sniper connects in
+        connection.getChatManager().addChatListener(
+                new ChatManagerListener() {
+                    public void chatCreated(Chat chat, boolean createdLocally) {
+                        currentChat = chat;
+                        chat.addMessageListener(messageListener);
+                    }
+                }
+        );
+    }
+
+    public void hasReceivedJoinRequestFromSniper() throws InterruptedException {
+    }
+
+    public void announceClosed() throws XMPPException {
+    }
+
+    public void stop() {
+    }
+
+    public String getItemId() {
+        return itemId;
+    }
+}
+
+```
+
+
+
+
+
+implement `auction.hasReceivedJoinRequestFromSniper(); // Step 3`
+
+> Decision:
+>
+> The test needs to know when a Join message has arrived. We just check whether any message has arrived, since the Sniper will only be sending Join messages to start with; we’ll fill in more detail as we grow the application. This implementation will fail if no message is received within 5 seconds.
+
+```
+public void hasReceivedJoinRequestFromSniper() throws InterruptedException {
+    messageListener.receivesAMessage();
+}
+```
+
+```
+public class SingleMessageListener implements MessageListener {
+    private final ArrayBlockingQueue<Message> messages = new ArrayBlockingQueue<>(1);
+
+	public void receivesAMessage() throws InterruptedException {
+        assertThat("Message", messages.poll(5, SECONDS), is(notNullValue()));
+    }
+}
+```
 
 
 
@@ -163,4 +633,16 @@ How to setup Application Runner?
 
 
 
+
+implement `auction.announceClosed();                   // Step 4`
+
+> Decision:
+>
+> The test needs to be able to simulate the auction announcing when it closes, which is why we held onto the currentChat when it opened. As with the Join request, the fake auction just sends an empty message, since this is the only event we support so far.
+
+```
+public void announceClosed() throws XMPPException {
+    currentChat.sendMessage(new Message());
+}
+```
 
