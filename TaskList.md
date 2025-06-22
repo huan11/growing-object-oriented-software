@@ -652,7 +652,7 @@ public void announceClosed() throws XMPPException {
 
 
 
-### Test Failing 
+### Test Failing 1 
 
 > Tried to look for...
 >     exactly 1 JLabel (with name "sniper status")
@@ -662,3 +662,64 @@ public void announceClosed() throws XMPPException {
 > but...
 >     all top level windows
 >     **contained 0 JFrame (with name "Auction Sniper Main" and showing on screen)**
+
+
+
+#### Fix 
+
+```
+package auctionsniper;
+
+import javax.swing.*;
+
+public class MainWindow extends JFrame {
+    public MainWindow() {
+        super("Auction Sniper");
+        setName("Auction Sniper Main");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setVisible(true);
+    }
+}
+```
+
+
+
+```
+package auctionsniper;
+
+import javax.swing.*;
+
+public class Main {
+    private MainWindow ui;
+    public Main() throws Exception { 
+        startUserInterface();
+    }
+
+    private void startUserInterface() throws Exception {
+        SwingUtilities.invokeAndWait(new Runnable() {
+            public void run() {
+                ui = new MainWindow();
+            }
+        });
+    }
+
+    public static void main(String... args) throws Exception {
+        Main main = new Main();
+    }
+}
+```
+
+### Test Failing 2
+
+> Tried to look for...
+>     exactly 1 JLabel (with name "sniper status")
+>     in exactly 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     in all top level windows
+> and check that its label text is "Joining"
+> but...
+>     all top level windows
+>     contained 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     **contained 0 JLabel (with name "sniper status")**
+
+
+
