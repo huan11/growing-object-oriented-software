@@ -986,7 +986,27 @@ public class Main {
 
 
 
+### update task list
 
+1. ~~Single item: join, lose without bidding~~
+   This is our starting case where we put together the core infrastructure; it is  the subject of Chapter 10.
+
+2. Single item: join, bid, and lose
+   Add bidding to the basic connectivity.
+
+3. Single item: join, bid, and win
+   Distinguish who sent the winning bid.
+   Show price details
+   Start to fill out the user interface.
+
+4. Multiple items
+   Support bidding for multiple items in the same application.
+
+5. Add items through the user interface
+   Implement input via the user interface.
+
+6. Stop bidding at the stop price
+   More intelligence in the Sniper algorithm.
 
 
 
