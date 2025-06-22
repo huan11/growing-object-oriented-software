@@ -723,3 +723,157 @@ public class Main {
 
 
 
+```
+package auctionsniper;
+
+import javax.swing.*;
+import javax.swing.border.LineBorder;
+import java.awt.*;
+
+public class MainWindow extends JFrame {
+    private final JLabel sniperStatus = createLabel("Joining");
+
+    public MainWindow() {
+        super("Auction Sniper");
+        setName("Auction Sniper Main");
+        add(sniperStatus);
+        pack();
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setVisible(true);
+    }
+
+    private static JLabel createLabel(String initialText) {
+        JLabel result = new JLabel(initialText);
+        result.setName("sniper status");
+        result.setBorder(new LineBorder(Color.BLACK));
+        return result;
+    }
+}
+
+```
+
+
+
+### Test Failing 3
+
+> Message
+> Expected: is not null
+>      but: was null
+> java.lang.AssertionError: Message
+> Expected: is not null
+>      **but: was null**
+> 	at org.hamcrest.MatcherAssert.assertThat(MatcherAssert.java:20)
+> 	at test.SingleMessageListener.receivesAMessage(SingleMessageListener.java:23)
+> 	at test.FakeAuctionServer.hasReceivedJoinRequestFromSniper(FakeAuctionServer.java:51)
+> 	at test.AuctionSniperEndToEndTest.sniperJoinsAuctionUntilAuctionCloses(AuctionSniperEndToEndTest.java:14)
+
+
+
+Fix
+
+```
+package auctionsniper;
+
+import org.jivesoftware.smack.Chat;
+import org.jivesoftware.smack.MessageListener;
+import org.jivesoftware.smack.XMPPConnection;
+import org.jivesoftware.smack.XMPPException;
+import org.jivesoftware.smack.packet.Message;
+
+import javax.swing.*;
+
+public class Main {
+    private MainWindow ui;
+
+    private static final int ARG_HOSTNAME = 0;
+    private static final int ARG_USERNAME = 1;
+    private static final int ARG_PASSWORD = 2;
+    private static final int ARG_ITEM_ID  = 3;
+
+    public static final String AUCTION_RESOURCE = "Auction";
+    public static final String ITEM_ID_AS_LOGIN = "auction-%s";
+    public static final String AUCTION_ID_FORMAT =
+            ITEM_ID_AS_LOGIN + "@%s/" + AUCTION_RESOURCE;
+
+
+    public Main() throws Exception {
+        startUserInterface();
+    }
+
+    private void startUserInterface() throws Exception {
+        SwingUtilities.invokeAndWait(new Runnable() {
+            public void run() {
+                ui = new MainWindow();
+            }
+        });
+    }
+
+    public static void main(String... args) throws Exception {
+        Main main = new Main();
+        XMPPConnection connection = connectTo(
+                args[ARG_HOSTNAME],
+                args[ARG_USERNAME],
+                args[ARG_PASSWORD]
+        );
+        Chat chat = connection.getChatManager().createChat(
+                auctionId(args[ARG_ITEM_ID], connection),
+                new MessageListener() {
+                    public void processMessage(Chat aChat, Message message) {
+                        // nothing yet
+                    }
+                }
+        );
+        chat.sendMessage(new Message());
+    }
+
+    private static String auctionId(String itemId, XMPPConnection connection) {
+        return String.format(AUCTION_ID_FORMAT, itemId,
+                connection.getServiceName());
+    }
+
+    private static XMPPConnection connectTo(String hostname, String username, String password) throws XMPPException {
+        XMPPConnection connection = new XMPPConnection(hostname);
+        connection.connect();
+        connection.login(username, password, AUCTION_RESOURCE);
+        return connection;
+    }
+}
+```
+
+
+
+### Test Failing 4
+
+> Tried to look for...
+>     exactly 1 JLabel (with name "sniper status")
+>     in exactly 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     in all top level windows
+> and check that its label text is "Lost"
+> but...
+>     all top level windows
+>     contained 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     contained 1 JLabel (with name "sniper status")
+>     **label text was "Joining"**
+> java.lang.AssertionError: 
+> Tried to look for...
+>     exactly 1 JLabel (with name "sniper status")
+>     in exactly 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     in all top level windows
+> and check that its label text is "Lost"
+> but...
+>     all top level windows
+>     contained 1 JFrame (with name "Auction Sniper Main" and showing on screen)
+>     contained 1 JLabel (with name "sniper status")
+>     label text was "Joining"
+> 	at com.objogate.wl.PollingProber.check(PollingProber.java:38)
+> 	at com.objogate.wl.swing.driver.ComponentDriver.check(ComponentDriver.java:74)
+> 	at com.objogate.wl.swing.driver.ComponentDriver.has(ComponentDriver.java:142)
+> 	at com.objogate.wl.swing.driver.JLabelDriver.hasText(JLabelDriver.java:30)
+> 	at test.AuctionSniperDriver.showsSniperStatus(AuctionSniperDriver.java:33)
+> 	at test.ApplicationRunner.showsSniperHasLostAuction(ApplicationRunner.java:33)
+> 	at test.AuctionSniperEndToEndTest.sniperJoinsAuctionUntilAuctionCloses(AuctionSniperEndToEndTest.java:16)
+
+
+
+
+
